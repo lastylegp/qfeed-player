@@ -21,6 +21,7 @@
  * Steuerung per postMessage aus der Q-Feed-App:
  *   {cmd:'toggle'} | {cmd:'play'} | {cmd:'pause'} | {cmd:'seek', delta: Sekunden} | {cmd:'stop'}
  *   {cmd:'cc', on: true|false}   (Untertitel; Standard aus, ?cc=1 = an)
+ *   ?ui=touch: Bedienelemente von YouTube (iPhone/iPad)
  * Meldet zurück: {qfeed:'state', t, d, paused, title} | {qfeed:'ended'} | {qfeed:'error', code}
  */
 (function () {
@@ -29,6 +30,8 @@
   var vid = params.get('v') || '';
   var start = parseInt(params.get('t') || '0', 10) || 0;
   var ccOn = params.get('cc') === '1';
+  // ?ui=touch: iPhone/iPad – YouTube-eigene Bedienelemente zum Antippen (TV: Steuerung per Fernbedienung)
+  var touch = params.get('ui') === 'touch';
   var player = null, parentWin = window.parent;
 
   function send(o) { o.qfeed = o.qfeed || 'state'; try { parentWin.postMessage(o, '*'); } catch (e) { /* egal */ } }
@@ -42,7 +45,7 @@
     player = new YT.Player('player', {
       videoId: vid,
       host: 'https://www.youtube.com',
-      playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, start: start, iv_load_policy: 3, fs: 0, disablekb: 1,
+      playerVars: { autoplay: 1, controls: touch ? 1 : 0, rel: 0, playsinline: 1, start: start, iv_load_policy: 3, fs: touch ? 1 : 0, disablekb: touch ? 0 : 1,
         cc_load_policy: ccOn ? 1 : 0, cc_lang_pref: 'de', hl: 'de' },
       events: {
         onReady: function (e) {
@@ -132,11 +135,13 @@
 
   // Tasten an Q-Feed weiterreichen, falls der Fokus hier landet
   document.addEventListener('keydown', function (e) {
+    if (touch) return;
     send({ qfeed: 'key', keyCode: e.keyCode });
     e.preventDefault();
   });
   // Fokus nicht an das YouTube-iframe verlieren
   function noFocus() {
+    if (touch) return;
     try {
       var f = player && player.getIframe && player.getIframe();
       if (f) { f.setAttribute('tabindex', '-1'); f.style.pointerEvents = 'none'; f.blur(); }
